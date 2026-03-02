@@ -16,7 +16,7 @@ return new class extends Migration {
             $table->timestampTz('start_at');
             $table->timestampTz('end_at');
 
-            $table->string('status')->default('booked'); // booked|cancelled|completed
+            $table->unsignedTinyInteger('status')->default(0); // 0:pending,1:confirmed,2:cancelled,3:completed
 
             $table->foreignId('cancelled_by')->nullable()->constrained('users')->nullOnDelete();
             $table->string('cancel_reason')->nullable();

@@ -9,6 +9,11 @@ class Booking extends Model
 {
     use HasFactory;
 
+    public const STATUS_PENDING = 0;
+    public const STATUS_CONFIRMED = 1;
+    public const STATUS_CANCELLED = 2;
+    public const STATUS_COMPLETED = 3;
+
     protected $fillable = [
         'user_id',
         'resource_id',
@@ -22,6 +27,7 @@ class Booking extends Model
     protected $casts = [
         'start_at' => 'datetime',
         'end_at'   => 'datetime',
+        'status'   => 'integer',
     ];
 
     public function user()

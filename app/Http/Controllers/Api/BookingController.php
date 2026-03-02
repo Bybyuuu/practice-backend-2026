@@ -32,7 +32,10 @@ class BookingController extends Controller
             'end_at'      => ['required','date','after:start_at'],
         ]);
 
-        $resource = Resource::findOrFail($data['resource_id']);
+        $resource = Resource::find($data['resource_id']);
+        if (!$resource) {
+            return response()->json(['message' => 'Resource not found'], 404);
+        }
 
         // по ТЗ/логике — нельзя бронировать неактивный ресурс
         if (!$resource->is_active) {
@@ -41,7 +44,7 @@ class BookingController extends Controller
             ]);
         }
 
-        $activeStatuses = ['pending', 'confirmed'];
+        $activeStatuses = [Booking::STATUS_PENDING, Booking::STATUS_CONFIRMED];
 
         $overlapCount = Booking::query()
             ->where('resource_id', $resource->id)
@@ -61,7 +64,7 @@ class BookingController extends Controller
             'resource_id' => $resource->id,
             'start_at'    => $data['start_at'],
             'end_at'      => $data['end_at'],
-            'status'      => 'pending',
+            'status'      => Booking::STATUS_PENDING,
         ]);
 
         return response()->json($booking->load(['resource','user']), 201);
@@ -73,10 +76,10 @@ class BookingController extends Controller
         abort_if($request->user()->role === 'client', 403, 'Forbidden');
 
         $data = $request->validate([
-            'status' => ['required','in:pending,confirmed,cancelled,completed'],
+            'status' => ['required','integer','in:0,1,2,3'],
         ]);
 
-        $booking->update(['status' => $data['status']]);
+        $booking->update(['status' => (int) $data['status']]);
 
         return response()->json($booking->load(['resource','user']));
     }
@@ -95,7 +98,7 @@ class BookingController extends Controller
         ]);
 
         $booking->update([
-            'status'        => 'cancelled',
+            'status'        => Booking::STATUS_CANCELLED,
             'cancelled_by'  => $user->id,
             'cancel_reason' => $data['reason'] ?? null,
         ]);

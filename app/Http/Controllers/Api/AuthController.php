@@ -22,7 +22,7 @@ class AuthController extends Controller
         $user = User::create([
             'name' => $data['name'],
             'email' => $data['email'],
-            // надежно: явно хешируем, не зависим от casts
+           
             'password' => Hash::make($data['password']),
             'role' => $data['role'] ?? 'user',
         ]);
@@ -50,8 +50,7 @@ class AuthController extends Controller
             ]);
         }
 
-        // (опционально) удалить старые токены — чтобы не плодились
-        // $user->tokens()->delete();
+    
 
         $token = $user->createToken('api')->plainTextToken;
 

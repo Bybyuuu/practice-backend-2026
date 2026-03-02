@@ -52,7 +52,7 @@ class ReviewController extends Controller
             return response()->json(['message' => 'Forbidden'], 403);
         }
 
-        if (!in_array($booking->status, ['confirmed', 'completed'], true)) {
+        if (!in_array($booking->status, [Booking::STATUS_CONFIRMED, Booking::STATUS_COMPLETED], true)) {
             return response()->json([
                 'message' => 'Review allowed only for confirmed/completed bookings'
             ], 422);
