@@ -9,15 +9,20 @@ class Resource extends Model
 {
     use HasFactory;
 
+    protected $table = 'resources';
+
     protected $fillable = [
-        'name',
+        'title',
+        'type',
         'description',
-        'price',
-        'duration_minutes',
+        'capacity',
+        'is_active',
+        'attributes',
     ];
 
-    public function bookings()
-    {
-        return $this->hasMany(Booking::class);
-    }
+    protected $casts = [
+        'is_active' => 'boolean',
+        'capacity' => 'integer',
+        'attributes' => 'array',
+    ];
 }

@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Booking API Demo</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; margin: 20px; }
+    input, select, button, textarea { margin: 4px 0; padding: 6px; width: 100%; max-width: 520px; }
+    textarea { height: 80px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 1100px; }
+    .card { border: 1px solid #ddd; border-radius: 8px; padding: 12px; }
+    pre { background: #f6f6f6; padding: 10px; border-radius: 8px; overflow: auto; }
+    .muted { color:#666; font-size: 12px; }
+    .ok { color: #0a7; }
+    .bad { color: #c00; }
+  </style>
+</head>
+<body>
+<h1>Booking API Demo</h1>
+<div class="muted">
+  Базовый URL: <code id="baseUrlText"></code>
+</div>
+
+<div class="row">
+  <div class="card">
+    <h2>1) Настройки / Токен</h2>
+    <label>API Base URL</label>
+    <input id="baseUrl" placeholder="http://127.0.0.1:8001" />
+
+    <label>Token (Bearer)</label>
+    <input id="token" placeholder="вставь токен или залогинься ниже" />
+
+    <button onclick="saveToken()">Сохранить</button>
+    <button onclick="logout()">Очистить токен</button>
+
+    <h3>Логин</h3>
+    <label>Email</label>
+    <input id="email" placeholder="client2@test.com" />
+    <label>Password</label>
+    <input id="password" type="password" placeholder="password или твой" />
+    <button onclick="login()">Login</button>
+
+    <div id="authStatus" class="muted"></div>
+
+    <h3>Проверка /me</h3>
+    <button onclick="me()">GET /api/auth/me</button>
+  </div>
+
+  <div class="card">
+    <h2>2) Resources</h2>
+    <button onclick="loadResources()">GET /api/resources</button>
+    <label>Выбери resource</label>
+    <select id="resourceSelect"></select>
+
+    <h3>Создать ресурс (если нужно)</h3>
+    <input id="resTitle" placeholder="title" />
+    <input id="resType" placeholder="type (training)" />
+    <input id="resDesc" placeholder="description" />
+    <input id="resCapacity" type="number" placeholder="capacity (1)" />
+    <button onclick="createResource()">POST /api/resources</button>
+  </div>
+</div>
+
+<div class="row" style="margin-top:16px;">
+  <div class="card">
+    <h2>3) Bookings (client)</h2>
+    <button onclick="loadBookings()">GET /api/bookings</button>
+
+    <h3>Создать booking</h3>
+    <label>start_at (ISO)</label>
+    <input id="startAt" placeholder="2026-03-06T10:00:00Z" />
+    <label>end_at (ISO)</label>
+    <input id="endAt" placeholder="2026-03-06T11:00:00Z" />
+    <button onclick="createBooking()">POST /api/bookings</button>
+
+    <h3>Отмена booking</h3>
+    <label>booking_id</label>
+    <input id="cancelBookingId" type="number" placeholder="например 7" />
+    <label>reason</label>
+    <input id="cancelReason" placeholder="Не смогу прийти" />
+    <button onclick="cancelBooking()">POST /api/bookings/{id}/cancel</button>
+  </div>
+
+  <div class="card">
+    <h2>4) Bookings (manager)</h2>
+    <div class="muted">Нужен manager токен в поле Token.</div>
+
+    <label>booking_id</label>
+    <input id="confirmBookingId" type="number" placeholder="например 7" />
+    <label>status</label>
+    <select id="bookingStatus">
+      <option value="confirmed">confirmed</option>
+      <option value="completed">completed</option>
+      <option value="pending">pending</option>
+      <option value="cancelled">cancelled</option>
+    </select>
+    <button onclick="updateBookingStatus()">PATCH /api/bookings/{id}</button>
+  </div>
+</div>
+
+<div class="row" style="margin-top:16px;">
+  <div class="card">
+    <h2>5) Reviews</h2>
+    <button onclick="loadReviews()">GET /api/reviews</button>
+
+    <h3>Создать отзыв (client)</h3>
+    <label>booking_id</label>
+    <input id="reviewBookingId" type="number" placeholder="например 7" />
+    <label>rating (1-5)</label>
+    <input id="reviewRating" type="number" min="1" max="5" placeholder="5" />
+    <label>comment</label>
+    <textarea id="reviewComment" placeholder="Очень понравилось"></textarea>
+    <button onclick="createReview()">POST /api/reviews</button>
+  </div>
+
+  <div class="card">
+    <h2>Логи</h2>
+    <div id="msg" class="muted"></div>
+    <pre id="out">{}</pre>
+  </div>
+</div>
+
+<script>
+  // --------- helpers ----------
+  function $(id){ return document.getElementById(id); }
+
+  function setMsg(text, ok=true){
+    const el = $('msg');
+    el.className = ok ? 'ok' : 'bad';
+    el.textContent = text;
+  }
+
+  function showOut(obj){
+    $('out').textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2);
+  }
+
+  function getBaseUrl(){
+    return ($('baseUrl').value || '').replace(/\/+$/, '');
+  }
+
+  function getToken(){
+    return $('token').value.trim();
+  }
+
+  async function api(path, {method='GET', body=null, auth=true} = {}){
+    const url = getBaseUrl() + path;
+    const headers = { 'Accept': 'application/json' };
+
+    if (body !== null) headers['Content-Type'] = 'application/json';
+    if (auth) {
+      const token = getToken();
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+    }
+
+    const res = await fetch(url, {
+      method,
+      headers,
+      body: body !== null ? JSON.stringify(body) : null,
+    });
+
+    const text = await res.text();
+    let data;
+    try { data = text ? JSON.parse(text) : null; } catch(e) { data = text; }
+
+    if (!res.ok) {
+      throw { status: res.status, data };
+    }
+    return data;
+  }
+
+  // --------- init ----------
+  (function init(){
+    const savedBase = localStorage.getItem('api_base_url') || 'http://127.0.0.1:8001';
+    const savedToken = localStorage.getItem('api_token') || '';
+    $('baseUrl').value = savedBase;
+    $('token').value = savedToken;
+    $('baseUrlText').textContent = savedBase;
+    $('email').value = 'client2@test.com';
+    $('password').value = 'password';
+    setMsg('Готово. Сначала нажми "Login" или вставь токен.', true);
+  })();
+
+  function saveToken(){
+    localStorage.setItem('api_base_url', getBaseUrl());
+    localStorage.setItem('api_token', getToken());
+    $('baseUrlText').textContent = getBaseUrl();
+    setMsg('Сохранено в localStorage', true);
+  }
+
+  function logout(){
+    $('token').value = '';
+    localStorage.removeItem('api_token');
+    setMsg('Токен очищен', true);
+  }
+
+  // --------- auth ----------
+  async function login(){
+    try{
+      setMsg('Логин...', true);
+      const email = $('email').value.trim();
+      const password = $('password').value;
+      const data = await api('/api/auth/login', {
+        method: 'POST',
+        body: { email, password },
+        auth: false
+      });
+
+      // ожидаем что API возвращает token (если у тебя другое поле — поправим)
+      const token = data.token || data.access_token || data.plainTextToken;
+      if (!token) {
+        showOut(data);
+        setMsg('Не нашёл token в ответе. Посмотри JSON в "Логи".', false);
+        return;
+      }
+
+      $('token').value = token;
+      saveToken();
+      showOut(data);
+      setMsg('Успешно. Токен сохранён.', true);
+    }catch(e){
+      showOut(e.data || e);
+      setMsg('Ошибка логина: ' + e.status, false);
+    }
+  }
+
+  async function me(){
+    try{
+      const data = await api('/api/auth/me');
+      showOut(data);
+      $('authStatus').textContent = `Вы: ${data.name || ''} (${data.email || ''}), role: ${data.role || ''}`;
+      setMsg('OK /me', true);
+    }catch(e){
+      showOut(e.data || e);
+      setMsg('Ошибка /me: ' + e.status, false);
+    }
+  }
+
+  // --------- resources ----------
+  async function loadResources(){
+    try{
+      const data = await api('/api/resources', { auth: false }); // у тебя resources публичные
+      showOut(data);
+      const sel = $('resourceSelect');
+      sel.innerHTML = '';
+      for (const r of data){
+        const opt = document.createElement('option');
+        opt.value = r.id;
+        opt.textContent = `#${r.id} — ${r.title} (${r.type})`;
+        sel.appendChild(opt);
+      }
+      setMsg('Resources загружены', true);
+    }catch(e){
+      showOut(e.data || e);
+      setMsg('Ошибка resources: ' + e.status, false);
+    }
+  }
+
+  async function createResource(){
+    try{
+      const body = {
+        title: $('resTitle').value.trim(),
+        type: $('resType').value.trim() || 'training',
+        description: $('resDesc').value.trim() || null,
+        capacity: $('resCapacity').value ? Number($('resCapacity').value) : 1,
+      };
+      const data = await api('/api/resources', { method: 'POST', body });
+      showOut(data);
+      setMsg('Resource создан', true);
+      await loadResources();
+    }catch(e){
+      showOut(e.data || e);
+      setMsg('Ошибка createResource: ' + e.status, false);
+    }
+  }
+
+  // --------- bookings ----------
+  async function loadBookings(){
+    try{
+      const data = await api('/api/bookings');
+      showOut(data);
+      setMsg('Bookings загружены', true);
+
+      // удобные автозаполнения:
+      if (Array.isArray(data) && data.length){
+        $('cancelBookingId').value = data[0].id;
+      }
+    }catch(e){
+      showOut(e.data || e);
+      setMsg('Ошибка bookings: ' + e.status, false);
+    }
+  }
+
+  async function createBooking(){
+    try{
+      const resource_id = Number($('resourceSelect').value || 0);
+      const start_at = $('startAt').value.trim();
+      const end_at = $('endAt').value.trim();
+
+      const body = { resource_id, start_at, end_at };
+      const data = await api('/api/bookings', { method: 'POST', body });
+      showOut(data);
+      setMsg('Booking создан', true);
+    }catch(e){
+      showOut(e.data || e);
+      setMsg('Ошибка createBooking: ' + e.status, false);
+    }
+  }
+
+  async function cancelBooking(){
+    try{
+      const id = Number($('cancelBookingId').value);
+      const reason = $('cancelReason').value.trim() || 'cancel';
+      const data = await api(`/api/bookings/${id}/cancel`, { method: 'POST', body: { reason } });
+      showOut(data);
+      setMsg('Booking отменён', true);
+    }catch(e){
+      showOut(e.data || e);
+      setMsg('Ошибка cancelBooking: ' + e.status, false);
+    }
+  }
+
+  async function updateBookingStatus(){
+    try{
+      const id = Number($('confirmBookingId').value);
+      const status = $('bookingStatus').value;
+      const data = await api(`/api/bookings/${id}`, { method: 'PATCH', body: { status } });
+      showOut(data);
+      setMsg('Booking обновлён', true);
+    }catch(e){
+      showOut(e.data || e);
+      setMsg('Ошибка updateBookingStatus: ' + e.status, false);
+    }
+  }
+
+  // --------- reviews ----------
+  async function loadReviews(){
+    try{
+      const data = await api('/api/reviews');
+      showOut(data);
+      setMsg('Reviews загружены', true);
+    }catch(e){
+      showOut(e.data || e);
+      setMsg('Ошибка reviews: ' + e.status, false);
+    }
+  }
+
+  async function createReview(){
+    try{
+      const booking_id = Number($('reviewBookingId').value);
+      const rating = Number($('reviewRating').value);
+      const comment = $('reviewComment').value.trim() || null;
+
+      const data = await api('/api/reviews', { method: 'POST', body: { booking_id, rating, comment } });
+      showOut(data);
+      setMsg('Review создан', true);
+    }catch(e){
+      showOut(e.data || e);
+      setMsg('Ошибка createReview: ' + e.status, false);
+    }
+  }
+</script>
+</body>
+</html>

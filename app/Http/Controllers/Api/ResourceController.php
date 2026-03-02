@@ -10,7 +10,7 @@ class ResourceController extends Controller
 {
     public function index()
     {
-        return response()->json(Resource::all());
+        return response()->json(Resource::query()->orderByDesc('id')->get());
     }
 
     public function show(Resource $resource)
@@ -21,11 +21,17 @@ class ResourceController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'title' => ['required', 'string', 'max:255'],
+            'type' => ['required', 'string', 'max:100'],
             'description' => ['nullable', 'string'],
-            'price' => ['nullable', 'numeric', 'min:0'],
-            'duration_minutes' => ['nullable', 'integer', 'min:1'],
+            'capacity' => ['nullable', 'integer', 'min:0'],
+            'is_active' => ['nullable', 'boolean'],
+            'attributes' => ['nullable', 'array'],
         ]);
+
+        $data['capacity']   = $data['capacity'] ?? 1;
+        $data['is_active']  = $data['is_active'] ?? true;
+        $data['attributes'] = $data['attributes'] ?? [];
 
         $resource = Resource::create($data);
 
@@ -35,10 +41,12 @@ class ResourceController extends Controller
     public function update(Request $request, Resource $resource)
     {
         $data = $request->validate([
-            'name' => ['sometimes', 'required', 'string', 'max:255'],
+            'title' => ['sometimes', 'required', 'string', 'max:255'],
+            'type' => ['sometimes', 'required', 'string', 'max:100'],
             'description' => ['nullable', 'string'],
-            'price' => ['nullable', 'numeric', 'min:0'],
-            'duration_minutes' => ['nullable', 'integer', 'min:1'],
+            'capacity' => ['nullable', 'integer', 'min:0'],
+            'is_active' => ['nullable', 'boolean'],
+            'attributes' => ['nullable', 'array'],
         ]);
 
         $resource->update($data);
