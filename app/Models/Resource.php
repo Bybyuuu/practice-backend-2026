@@ -2,14 +2,12 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class Resource extends Model
 {
     use HasFactory;
-
-    protected $table = 'resources';
 
     protected $fillable = [
         'title',
@@ -22,7 +20,16 @@ class Resource extends Model
 
     protected $casts = [
         'is_active' => 'boolean',
-        'capacity' => 'integer',
         'attributes' => 'array',
     ];
+
+    public function bookings()
+    {
+        return $this->hasMany(Booking::class);
+    }
+
+    public function reviews()
+    {
+        return $this->hasMany(Review::class);
+    }
 }

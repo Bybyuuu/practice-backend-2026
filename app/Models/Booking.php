@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class Booking extends Model
 {
@@ -26,8 +26,7 @@ class Booking extends Model
 
     protected $casts = [
         'start_at' => 'datetime',
-        'end_at'   => 'datetime',
-        'status'   => 'integer',
+        'end_at' => 'datetime',
     ];
 
     public function user()
@@ -41,7 +40,7 @@ class Booking extends Model
     }
 
     public function review()
-{
-    return $this->hasOne(\App\Models\Review::class);
-}
+    {
+        return $this->hasOne(Review::class);
+    }
 }
